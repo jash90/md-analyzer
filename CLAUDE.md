@@ -8,6 +8,8 @@ Node >= 22, Rust >= 1.93, Tauri CLI >= 2.10 (`@tauri-apps/cli` is in devDependen
 
 No test suite or linter is configured.
 
+## Architecture
+
 ### Streaming Pattern
 
 The Perplexity integration uses Tauri's `Channel` for real-time token streaming:
