@@ -6,36 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Node >= 22, Rust >= 1.93, Tauri CLI >= 2.10 (`@tauri-apps/cli` is in devDependencies — installed via `npm install`).
 
-## Build & Dev Commands
-
-```bash
-npm run tauri dev          # Run full Tauri desktop app (frontend + Rust backend)
-npm run dev                # Frontend-only dev server (http://localhost:1420)
-npm run build              # Production build (tsc + vite build)
-npm run preview            # Preview production build
-npx tsc --noEmit           # Type-check frontend only (no build)
-```
-
-Rust backend builds automatically via Tauri when using `npm run tauri dev`. For Rust-only checks:
-
-```bash
-cargo check --manifest-path src-tauri/Cargo.toml    # Type-check Rust code
-cargo build --manifest-path src-tauri/Cargo.toml    # Build Rust backend only
-```
-
 No test suite or linter is configured.
 
 ## Architecture
-
-Tauri 2.5 desktop app: **React 19 frontend** communicates with a **Rust backend** via Tauri IPC commands.
-
-### Frontend → Backend Commands (defined in `src/lib/commands.ts`)
-
-| Command | Rust handler | Purpose |
-|---------|-------------|---------|
-| `read_markdown_files` | `src-tauri/src/commands/files.rs` | Async-read multiple .md files from disk |
-| `save_markdown_file` | `src-tauri/src/commands/files.rs` | Write content to a file in chosen output folder |
-| `stream_perplexity_chat` | `src-tauri/src/commands/perplexity.rs` | Stream SSE from Perplexity API via Tauri `Channel<StreamEvent>` |
 
 ### Streaming Pattern
 
@@ -51,10 +24,6 @@ The app has three modes controlled by `settings.mode`:
 - **Text** (`text`): Free-form chat with the Perplexity API. No files involved.
 - **List** (`list`): Define a list of items + optional template (e.g., `"Write about: {{element}}"`). Each item is processed individually. List items can be bulk-edited via `ListEditorModal`.
 
-### State Management
-
-Single Zustand store (`src/store/appStore.ts`) holds all app state: loaded files, conversation messages, streaming state, settings, prompt queue, list items, and UI flags. Settings are persisted to disk via `@tauri-apps/plugin-store` (`settings.json`).
-
 ### Prompt Queue System
 
 - **0-1 files loaded:** Prompts execute sequentially
@@ -66,33 +35,12 @@ Single Zustand store (`src/store/appStore.ts`) holds all app state: loaded files
 
 Assistant responses can contain delimited markdown blocks (`==== filename.md ====` ... `==== koniec ====`). These are parsed by `src/lib/parseFences.ts` for individual download/save. Auto-save writes extracted blocks to the user-selected output folder.
 
-## Key Directories
-
-- `src/components/` — React components (Layout, Toolbar, FileDropZone, CommandInput, ConversationPanel, MessageBubble, MarkdownRenderer, etc.)
-- `src/hooks/` — `usePerplexityStream` (API streaming + queue), `useFileLoader` (file I/O), `useSettings` (persistence), `useOutputFolder`
-- `src/lib/` — `commands.ts` (Tauri invoke wrappers), `markdown.ts` (message building), `parseFences.ts` (block extraction)
-- `src/i18n/` — Polish (`pl.json`) and English (`en.json`) translations; Polish is default
-- `src/store/` — Zustand store definition
-- `src-tauri/src/commands/` — Rust Tauri command handlers
-- `src-tauri/src/models/` — Rust data types (`ChatMessage`, `StreamEvent`, `MarkdownFile`, etc.)
-
 ## Conventions
 
-- **TypeScript strict mode** with `noUnusedLocals` and `noUnusedParameters` enforced
 - **Tailwind CSS 4** with `@tailwindcss/typography` plugin; dark theme using zinc palette
 - **Named exports** for all components; `React.memo()` on expensive components (e.g., `MessageBubble`)
 - **Rust errors** use `thiserror` crate with `AppError` enum implementing `Serialize` for Tauri IPC
-- **Tauri plugins:** dialog (native file picker), store (persistent settings), fs (file access), shell
-- **Perplexity models:** sonar, sonar-pro, sonar-reasoning, sonar-reasoning-pro, sonar-deep-research
 - Vite dev server runs on port **1420** (strict), HMR on port **1421**
-
-## Adding a New Tauri Command
-
-1. Define the Rust handler in `src-tauri/src/commands/` with `#[tauri::command]`
-2. Re-export from `src-tauri/src/commands/mod.rs`
-3. Register in `src-tauri/src/lib.rs` → `generate_handler![]`
-4. Add TypeScript wrapper in `src/lib/commands.ts` using `invoke()`
-5. If using new plugin APIs, add permissions to `src-tauri/capabilities/default.json`
 
 ## Message Building (`src/lib/markdown.ts`)
 
